@@ -54,7 +54,7 @@ def max_sv(lsst_psf, euc_psf, sigma_noise, lamdbd_constr, SED):
     H_psf_euc = np.fft.fft2(euc_psf)
     normH_euc = np.abs(np.rot90(H_psf_euc, 2)*H_psf_euc)
     
-    res = (normH_lsst / np.linalg.norm(sigma_noise[:-1])**2 +
+    res = (normH_lsst / np.array([np.linalg.norm(s)**2 for s in sigma_noise[:-1]]) +
            2. * lamdbd_constr * SED**2 * np.expand_dims(normH_euc, axis=-1) / np.linalg.norm(sigma_noise[-1])**2)
     
     sv = np.real(np.amax(res, axis=(0,1)))
@@ -332,16 +332,17 @@ def runDeconv(y_lsst, y_euc, lsst_psf, euc_psf, sigma_noise, n_iter, SED, frac_c
     x_k = x_0
     t_k = 1.0
           
-    # square of spectral radius of convolution matrix
-    sv = max_sv(lsst_psf, euc_psf, sigma_noise, lamdbd_constr, SED)           
-
-    # The gradient descent step
-    alpha = get_alpha(sv)/10
 
     for k in range(n_iter):
 
         # estimate lambd_constr
         lamdbd_constr = set_lambda_constr(y_lsst, y_euc, x_k, lsst_psf, euc_psf, sigma_noise, SED, frac_contr)
+
+        # square of spectral radius of convolution matrix
+        sv = max_sv(lsst_psf, euc_psf, sigma_noise, lamdbd_constr, SED)           
+
+        # The gradient descent step
+        alpha = get_alpha(sv)
         
         ## Gradient Descent update
         x_k[...,0] = x_k[...,0] - alpha[0] * grad(y_lsst, y_euc, 0, x_k, lsst_psf, euc_psf, sigma_noise, lamdbd_constr[0], SED)
